@@ -1,7 +1,22 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Günlük Yatak Tablosu</title><style>
-*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:clamp(14px,3vw,44px)}h1{font-size:clamp(26px,4vw,42px);margin:0}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:0 0 24px}p{margin:8px 0;color:#405b68}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.summary div{flex:1;min-width:135px;padding:16px;background:white;border:1px solid #c9d8df;border-radius:12px}.summary strong{display:block;font-size:26px;color:#075d6c}.wrap{overflow:auto;background:white;border:1px solid #c9d8df;border-radius:12px}table{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}th,td{padding:12px 9px;border-bottom:1px solid #dce7eb;text-align:center;font-variant-numeric:tabular-nums}th{background:#07596a;color:white}td:nth-child(4){text-align:left;min-width:225px;font-weight:600}tr:nth-child(even) td{background:#f4f8fa}tr.mismatch td,tr.mismatch:nth-child(even) td{background:#ffe7d5;color:#702c16}tr.group td{border-top:2px solid #a9c1c9}tfoot td{background:#d5eaf0;font-weight:700}input{width:60px;padding:7px 4px;border:1px solid #91adb8;border-radius:5px;font:inherit;text-align:center}button{border:0;background:#07596a;color:white;padding:11px 16px;font:600 15px system-ui;border-radius:7px;cursor:pointer}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}.actions{display:flex;gap:10px}#status{min-height:24px}
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:clamp(14px,3vw,44px)}h1{font-size:clamp(26px,4vw,42px);margin:0}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:0 0 24px}p{margin:8px 0;color:#405b68}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.summary div{flex:1;min-width:135px;padding:16px;background:white;border:1px solid #c9d8df;border-radius:12px}.summary strong{display:block;font-size:26px;color:#075d6c}.wrap{overflow:auto;background:white;border:1px solid #c9d8df;border-radius:12px}table{border-collapse:collapse;width:100%;min-width:800px;font-size:14px}th,td{padding:10px 7px;border-bottom:1px solid #dce7eb;text-align:center;font-variant-numeric:tabular-nums}th{background:#07596a;color:white}td:nth-child(4){text-align:left;min-width:165px;font-weight:600}tr:nth-child(even) td{background:#f4f8fa}tr.mismatch td,tr.mismatch:nth-child(even) td{background:#ffe7d5;color:#702c16}tr.group td{border-top:2px solid #a9c1c9}tfoot td{background:#d5eaf0;font-weight:700}input{width:52px;padding:7px 4px;border:1px solid #91adb8;border-radius:5px;font:inherit;text-align:center}button{border:0;background:#07596a;color:white;padding:11px 16px;font:600 15px system-ui;border-radius:7px;cursor:pointer}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}.actions{display:flex;gap:10px}#status{min-height:24px}
+@media (max-width:880px){
+  .wrap{overflow:visible;border:0;background:transparent}
+  table,tbody,tfoot{display:block;min-width:0;width:100%}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tbody tr,tfoot tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-bottom:12px;border:1px solid #c9d8df;border-radius:10px;overflow:hidden;background:#dce7eb}
+  tbody tr td,tfoot td{padding:8px 5px;min-width:0;border:0;background:white;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px}
+  tbody tr.group td{border:0}
+  tbody td:nth-child(4){order:-1;grid-column:1/-1;min-width:0;text-align:left;align-items:flex-start;padding:11px;background:#e0eef2}
+  tbody td:nth-child(4)::before{display:none}
+  td[data-label]::before{content:attr(data-label);font-size:14px;font-weight:600;margin-bottom:3px}
+  tbody input{width:100%;max-width:76px;min-height:44px;font-size:16px}
+  tfoot td:first-child{grid-column:1/-1;background:#d5eaf0}
+  .summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .summary div{min-width:0;padding:10px}
+}
 </style></head><body><main>
 <header><div><h1>Günlük Yatak Tablosu</h1><p id="last"></p></div><div class="actions"><button id="refresh">Yenile</button><button id="save" hidden disabled>Değişiklikleri kaydet</button></div></header>
 <p id="help" hidden>Yatan hasta, boş kadın, boş erkek ve izolasyon sayılarını güncelleyin. Toplam boş yatak otomatik hesaplanır.</p>
@@ -31,6 +46,7 @@ function date(value) {
 }
 const rate = (count, cap) => '%' + Math.round(100 * count / cap);
 const columns = [['patients','Yatan hasta'],['empty','Boş yatak'],['female','Boş kadın'],['male','Boş erkek'],['isolated','İzolasyon']];
+const totalLabels = ['Fiili yatak','Yatan hasta','Boş yatak','Boş kadın','Boş erkek','İzolasyon','Doluluk'];
 const editable = columns.filter(([field]) => field !== 'empty');
 function totals() {
   const total = rows.filter(row => row.type !== "Müşahede").reduce((sum, row) => {
@@ -41,16 +57,21 @@ function totals() {
   if (!total.capacity) return;
   const occupancy = rate(total.patients,total.capacity);
   summary.innerHTML = [[total.capacity,'Fiili yatak'],[total.patients,'Yatan hasta'],[total.empty,'Boş yatak'],[occupancy,'Doluluk']].map(([value,label]) => '<div><strong>'+value+'</strong>'+label+'</div>').join('');
-  tfoot.innerHTML = '<tr><td colspan="4">TOPLAM</td>'+[total.capacity,total.patients,total.empty,total.female,total.male,total.isolated,occupancy].map(value => '<td>'+value+'</td>').join('')+'</tr>';
+  tfoot.innerHTML = '<tr><td colspan="4">TOPLAM</td>'+[total.capacity,total.patients,total.empty,total.female,total.male,total.isolated,occupancy].map((value,index) => '<td data-label="'+totalLabels[index]+'">'+value+'</td>').join('')+'</tr>';
 }
 function render() {
   tbody.replaceChildren();
+  const labels = [...document.querySelectorAll('thead th')].map(cell => cell.textContent);
   let campus;
   rows.forEach(row => {
     const tr = tbody.insertRow();
     if (campus !== row.campus) tr.className = 'group';
     campus = row.campus;
-    for (const value of [row.campus,row.type,row.floor,row.name,row.capacity]) tr.insertCell().textContent = value;
+    [row.campus,row.type,row.floor,row.name,row.capacity].forEach((value,index) => {
+      const cell = tr.insertCell();
+      cell.textContent = value;
+      cell.dataset.label = labels[index];
+    });
     let empty;
     const inputs = {};
     const markMismatch = () => {
@@ -61,6 +82,7 @@ function render() {
     };
     for (const [field,label] of columns) {
       const cell = tr.insertCell();
+      cell.dataset.label = label;
       if (field === 'empty') empty = cell;
       if (!key || field === 'empty') { cell.textContent = row[field]; continue; }
       const input = document.createElement('input');
@@ -93,6 +115,7 @@ function render() {
       cell.append(input);
     }
     const occupancy = tr.insertCell();
+    occupancy.dataset.label = 'Doluluk';
     occupancy.textContent = rate(row.patients,row.capacity);
     if (key && row.patients === row.capacity) {
       inputs.female.readOnly = inputs.male.readOnly = true;
