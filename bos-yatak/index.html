@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Hasta Kabulüne Uygun Boş Yataklar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:880px;margin:auto;padding:clamp(14px,4vw,38px)}h1{font-size:clamp(24px,4vw,38px);margin:0}h2{font-size:20px;margin:0 0 12px}p{margin:8px 0;color:#405b68}section{background:white;border:1px solid #c9d8df;border-radius:12px;padding:clamp(12px,3vw,22px);margin:16px 0}table{width:100%;border-collapse:collapse}th,td{padding:10px 6px;text-align:left;border-bottom:1px solid #dce7eb}td,thead th:last-child{text-align:right}tbody th{font-weight:500}td{font-weight:700;font-variant-numeric:tabular-nums}.waiting{background:#e8f3f6}.waiting th{font-weight:650}input{font:inherit;text-align:right;width:78px;min-height:44px;border:1px solid #91adb8;border-radius:6px;padding:6px}button{margin-top:10px;background:#07596a;color:white;border:0;border-radius:7px;padding:12px 16px;font:600 16px system-ui;cursor:pointer}button:disabled{opacity:.6}[hidden]{display:none!important}#status{min-height:1.5em}
+</style>
+</head>
+<body><main>
+<h1>Hasta Kabulüne Uygun Boş Yataklar</h1>
+<p id="last">Kayıtlar yükleniyor…</p>
+<p id="help" hidden>Boş yatak ve acilde yatış bekleyen hasta sayılarını girip kaydedin. Sıfır için 0 yazın.</p>
+<form><div id="groups"></div><button hidden disabled>Değişiklikleri kaydet</button></form>
+<p id="status" role="status"></p>
+</main>
+<script>
+const api = 'https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/admissions';
+const key = new URLSearchParams(location.hash.slice(1)).get('duzenle');
+const form = document.querySelector('form');
+const groups = document.querySelector('#groups');
+const button = form.querySelector('button');
+const status = document.querySelector('#status');
+const changes = new Map();
+let writing = false;
+let loading = false;
+let displayed;
+document.querySelector('#help').hidden = button.hidden = !key;
+const clock = new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function formatTime(value) {
+  const parts = Object.fromEntries(clock.formatToParts(new Date(value)).map(({type,value}) => [type,value]));
+  return parts.day+'.'+parts.month+'.'+parts.year+' - '+parts.hour+':'+parts.minute;
+}
+function render(data) {
+  groups.replaceChildren();
+  for (const {campus,rows} of data) {
+    const section = document.createElement('section');
+    const title = document.createElement('h2');
+    title.textContent = campus;
+    section.append(title);
+    const table = document.createElement('table');
+    table.setAttribute('aria-label',campus);
+    table.innerHTML = '<thead><tr><th scope="col">Servis</th><th scope="col">Sayı</th></tr></thead><tbody></tbody>';
+    for (const row of rows) {
+      const tr = table.tBodies[0].insertRow();
+      if (row.max === null) tr.className = 'waiting';
+      const label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = row.label;
+      tr.append(label);
+      const cell = tr.insertCell();
+      if (!key) {
+        cell.textContent = row.count ?? '—';
+        if (row.count === null) cell.setAttribute('aria-label','Henüz kayıt yok');
+        continue;
+      }
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.inputMode = 'numeric';
+      input.min = 0;
+      input.step = 1;
+      if (row.max !== null) input.max = row.max;
+      input.value = row.count ?? '';
+      input.placeholder = '—';
+      input.setAttribute('aria-label',campus+' / '+row.label);
+      input.addEventListener('input', () => {
+        if (input.value === String(row.count ?? '')) changes.delete(row.id);
+        else changes.set(row.id,{input,version:row.updated_at});
+        button.disabled = writing || !changes.size;
+      });
+      cell.append(input);
+    }
+    section.append(table);
+    groups.append(section);
+  }
+  const latest = data.flatMap(group => group.rows).map(row=>row.updated_at).filter(Boolean).sort().pop();
+  document.querySelector('#last').textContent = latest ? 'Son kayıt · '+formatTime(latest) : 'Henüz kayıt yok';
+}
+async function load(force = false) {
+  if (loading || (!force && (changes.size || writing))) return;
+  loading = true;
+  try {
+    const res = await fetch(api,{cache:'no-store'});
+    const data = await res.json();
+    if (!res.ok) throw Error(data.error);
+    if (!force && (changes.size || writing)) return;
+    const encoded = JSON.stringify(data);
+    if (encoded !== displayed) {
+      displayed = encoded;
+      render(data);
+    }
+  } catch (error) { status.textContent = error.message; }
+  finally { loading = false; }
+}
+form.addEventListener('submit',async event => {
+  event.preventDefault();
+  if (writing || !changes.size) return;
+  const payload = [];
+  for (const [id,{input,version}] of changes) {
+    if (input.value === '') {
+      status.textContent = 'Değiştirdiğiniz alanlara bir sayı girin.';
+      input.focus();
+      return;
+    }
+    if (!input.reportValidity()) return;
+    payload.push({id,count:input.valueAsNumber,version});
+  }
+  writing = button.disabled = true;
+  const inputs = [...groups.querySelectorAll('input')];
+  for (const input of inputs) input.disabled = true;
+  status.textContent = 'Kaydediliyor…';
+  try {
+    const res = await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(payload)});
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error);
+    changes.clear();
+    displayed = undefined;
+    status.textContent = result.skipped.length ? 'Başka bir cihazda değişen alanlar kaydedilmedi. Güncel sayılar gösteriliyor.' : 'Değişiklikler kaydedildi.';
+    await load(true);
+  } catch (error) { status.textContent = error.message; }
+  finally {
+    writing = false;
+    button.disabled = !changes.size;
+    for (const input of inputs) input.disabled = false;
+  }
+});
+load();
+if (!key) setInterval(load,10000);
+</script>
+</body></html>
