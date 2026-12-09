@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Günlük Yatak Tablosu</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:clamp(14px,3vw,44px)}h1{font-size:clamp(26px,4vw,42px);margin:0}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:0 0 24px}p{margin:8px 0;color:#405b68}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.summary div{flex:1;min-width:135px;padding:16px;background:white;border:1px solid #c9d8df;border-radius:12px}.summary strong{display:block;font-size:26px;color:#075d6c}.wrap{overflow:auto;background:white;border:1px solid #c9d8df;border-radius:12px}table{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}th,td{padding:12px 9px;border-bottom:1px solid #dce7eb;text-align:center;font-variant-numeric:tabular-nums}th{background:#07596a;color:white}td:nth-child(4){text-align:left;min-width:225px;font-weight:600}tr:nth-child(even) td{background:#f4f8fa}tr.group td{border-top:2px solid #a9c1c9}tfoot td{background:#d5eaf0;font-weight:700}input{width:60px;padding:7px 4px;border:1px solid #91adb8;border-radius:5px;font:inherit;text-align:center}button{border:0;background:#07596a;color:white;padding:11px 16px;font:600 15px system-ui;border-radius:7px;cursor:pointer}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}.actions{display:flex;gap:10px}#status{min-height:24px}
+</style></head><body><main>
+<header><div><h1>Günlük Yatak Tablosu</h1><p id="last"></p></div><div class="actions"><button id="refresh">Yenile</button><button id="save" hidden disabled>Değişiklikleri kaydet</button></div></header>
+<p id="help" hidden>Yatan hasta, boş kadın, boş erkek ve izolasyon sayılarını güncelleyin. Toplam boş yatak otomatik hesaplanır.</p>
+<div class="summary" id="summary"></div><p id="status" role="status"></p>
+<div class="wrap" tabindex="0" aria-label="Servislerin yatak tablosu"><table><thead><tr><th>Yerleşke</th><th>Klinik</th><th>Lokasyon</th><th>Servis</th><th>Fiili yatak</th><th>Yatan hasta</th><th>Boş yatak</th><th>Boş kadın</th><th>Boş erkek</th><th>İzolasyon</th><th>Doluluk</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+<p>Saatler Türkiye saatine göredir. Müşahede yatakları genel toplama dahil değildir.</p>
+</main><script>
+const key = new URLSearchParams(location.hash.slice(1)).get('duzenle');
+const tbody = document.querySelector('tbody');
+const tfoot = document.querySelector('tfoot');
+const summary = document.querySelector('#summary');
+const status = document.querySelector('#status');
+const save = document.querySelector('#save');
+const refresh = document.querySelector('#refresh');
+const changes = new Map();
+let rows = [];
+let writing = false;
+let loading = false;
+document.querySelector('#help').hidden = save.hidden = !key;
+const format = new Intl.DateTimeFormat('tr-TR', {
+  day:'2-digit', month:'2-digit', year:'numeric',
+  hour:'2-digit', minute:'2-digit', hourCycle:'h23', timeZone:'Europe/Istanbul'
+});
+function date(value) {
+  const parts = Object.fromEntries(format.formatToParts(new Date(value)).map(({type,value}) => [type,value]));
+  return parts.day+'.'+parts.month+'.'+parts.year+' - '+parts.hour+':'+parts.minute;
+}
+const rate = (count, cap) => '%' + Math.round(100 * count / cap);
+const columns = [['patients','Yatan hasta'],['empty','Boş yatak'],['female','Boş kadın'],['male','Boş erkek'],['isolated','İzolasyon']];
+const editable = columns.filter(([field]) => field !== 'empty');
+function totals() {
+  const total = rows.filter(row => row.type !== "Müşahede").reduce((sum, row) => {
+    for (const field of ['capacity','empty','female','male','isolated']) sum[field] += row[field];
+    sum.patients += row.patients;
+    return sum;
+  }, {capacity:0,patients:0,empty:0,female:0,male:0,isolated:0});
+  if (!total.capacity) return;
+  const occupancy = rate(total.patients,total.capacity);
+  summary.innerHTML = [[total.capacity,'Fiili yatak'],[total.patients,'Yatan hasta'],[total.empty,'Boş yatak'],[occupancy,'Doluluk']].map(([value,label]) => '<div><strong>'+value+'</strong>'+label+'</div>').join('');
+  tfoot.innerHTML = '<tr><td colspan="4">TOPLAM</td>'+[total.capacity,total.patients,total.empty,total.female,total.male,total.isolated,occupancy].map(value => '<td>'+value+'</td>').join('')+'</tr>';
+}
+function render() {
+  tbody.replaceChildren();
+  let campus;
+  rows.forEach(row => {
+    const tr = tbody.insertRow();
+    if (campus !== row.campus) tr.className = 'group';
+    campus = row.campus;
+    for (const value of [row.campus,row.type,row.floor,row.name,row.capacity]) tr.insertCell().textContent = value;
+    let empty;
+    for (const [field,label] of columns) {
+      const cell = tr.insertCell();
+      if (field === 'empty') empty = cell;
+      if (!key || field === 'empty') { cell.textContent = row[field]; continue; }
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = 0;
+      input.max = row.capacity;
+      input.step = 1;
+      input.required = true;
+      input.value = row[field];
+      input.setAttribute('aria-label',row.name+' / '+label);
+      input.addEventListener('input', () => {
+        changes.set(row.id,row);
+        row[field] = input.valueAsNumber;
+        row.empty = row.female + row.male;
+        empty.textContent = Number.isFinite(row.empty) ? row.empty : '—';
+        occupancy.textContent = Number.isFinite(row.patients) ? rate(row.patients,row.capacity) : '—';
+        totals();
+        save.disabled = writing || !changes.size;
+      });
+      cell.append(input);
+    }
+    const occupancy = tr.insertCell();
+    occupancy.textContent = rate(row.patients,row.capacity);
+  });
+  const last = rows.map(row => row.updated_at).filter(Boolean).sort().pop();
+  document.querySelector('#last').textContent = last ? date(last) : 'Henüz kayıt yok';
+  totals();
+}
+async function load(force = false) {
+  if (loading || (!force && (changes.size || writing))) return;
+  loading = true;
+  try {
+    const res = await fetch('https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/beds',{cache:'no-store'});
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error);
+    if (!force && (changes.size || writing)) return;
+    if (JSON.stringify(rows) !== JSON.stringify(result)) {
+      rows = result;
+      render();
+    }
+  } catch (error) { status.textContent = error.message; }
+  finally { loading = false; }
+}
+refresh.addEventListener('click', () => {
+  if (writing) return;
+  if (changes.size) { status.textContent = 'Yenilemeden önce değişiklikleri kaydedin.'; return; }
+  status.textContent = '';
+  load();
+});
+save.addEventListener('click',async () => {
+  if (writing) return;
+  for (const input of tbody.querySelectorAll('input')) {
+    if (!input.reportValidity()) return;
+  }
+  writing = save.disabled = true;
+  for (const input of tbody.querySelectorAll('input')) input.disabled = true;
+  status.textContent = 'Kaydediliyor…';
+  try {
+    const payload = [...changes.values()].map(row => ({id:row.id,version:row.updated_at,...Object.fromEntries(editable.map(([field]) => [field,row[field]]))}));
+    const res = await fetch('https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/beds',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(payload)});
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error);
+    changes.clear();
+    status.textContent = result.skipped.length
+      ? 'Başka bir cihazda güncellenen '+result.skipped.length+' satır atlandı. Güncel değerler yüklendi.'
+      : 'Değişiklikler kaydedildi · '+date(result.updatedAt);
+    await load(true);
+  } catch (error) { status.textContent = error.message; }
+  finally {
+    writing = false;
+    save.disabled = !changes.size;
+    for (const input of tbody.querySelectorAll('input')) input.disabled = false;
+  }
+});
+load();
+setInterval(load,10000);
+</script></body></html>
