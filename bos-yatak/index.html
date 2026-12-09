@@ -13,8 +13,8 @@
 <h1>Hasta Kabulüne Uygun Boş Yataklar</h1>
 <p id="last">Kayıtlar yükleniyor…</p>
 <p id="help" hidden>Boş yatak ve acilde yatış bekleyen hasta sayılarını girip kaydedin. Sıfır için 0 yazın.</p>
-<form><section class="waiting" aria-labelledby="waiting-title"><h2 id="waiting-title">Acilde yatış bekleyen hasta</h2><div id="waiting-count"></div></section><div id="groups"></div><button hidden disabled>Değişiklikleri kaydet</button></form>
-<p id="status" role="status"></p>
+<form><section class="waiting" aria-labelledby="waiting-title"><h2 id="waiting-title">Acilde yatış bekleyen hasta</h2><div id="waiting-count">—</div></section><div id="groups"><section><h2>ASAF</h2><table aria-label="ASAF"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">2. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr></tbody></table></section><section><h2>SULTANBEYLİ</h2><table aria-label="SULTANBEYLİ"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Post-Op Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr><tr><th scope="row">Göğüs Cerrahisi Servisi</th><td>—</td></tr></tbody></table></section></div><button hidden disabled>Değişiklikleri kaydet</button></form>
+<p id="status" role="status"></p><button id="retry" type="button" hidden>Yeniden dene</button>
 </main>
 <script>
 const api = 'https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/admissions';
@@ -23,6 +23,7 @@ const form = document.querySelector('form');
 const groups = document.querySelector('#groups');
 const button = form.querySelector('button');
 const status = document.querySelector('#status');
+const retry = document.querySelector('#retry');
 const changes = new Map();
 let writing = false;
 let loading = false;
@@ -85,17 +86,23 @@ async function load(force = false) {
   if (loading || (!force && (changes.size || writing))) return;
   loading = true;
   try {
-    const res = await fetch(api,{cache:'no-store'});
+    const res = await fetch(api,{cache:'no-store',signal:AbortSignal.timeout(8000)});
     const data = await res.json();
     if (!res.ok) throw Error(data.error);
     if (!force && (changes.size || writing)) return;
+    if (!data.waiting || !Array.isArray(data.groups)) throw Error('Geçersiz veri.');
+    if (!retry.hidden) status.textContent = '';
+    retry.hidden = true;
     const encoded = JSON.stringify(data);
     if (encoded !== displayed) {
       displayed = encoded;
       render(data);
     }
-  } catch (error) { status.textContent = error.message; }
-  finally { loading = false; }
+  } catch {
+    if (!displayed) document.querySelector('#last').textContent = 'Kayıtlar yüklenemedi';
+    status.textContent = 'Güncel sayılar alınamadı. Lütfen yeniden deneyin.';
+    retry.hidden = false;
+  } finally { loading = false; }
 }
 form.addEventListener('submit',async event => {
   event.preventDefault();
@@ -129,6 +136,7 @@ form.addEventListener('submit',async event => {
     for (const input of inputs) input.disabled = false;
   }
 });
+retry.addEventListener('click', () => load());
 load();
 if (!key) setInterval(load,10000);
 </script>
