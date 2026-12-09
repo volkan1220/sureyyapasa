@@ -11,6 +11,7 @@
 </head>
 <body><main>
 <h1>Hasta Kabulüne Uygun Boş Yataklar</h1>
+<p>Türkiye saati · <time id="current-time"></time></p>
 <p id="last">Kayıtlar yükleniyor…</p>
 <p id="help" hidden>Boş yatak ve acilde yatış bekleyen hasta sayılarını girip kaydedin. Sıfır için 0 yazın.</p>
 <form><section class="waiting" aria-labelledby="waiting-title"><h2 id="waiting-title">Acilde yatış bekleyen hasta</h2><div id="waiting-count">—</div></section><div id="groups"><section><h2>ASAF</h2><table aria-label="ASAF"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">2. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr></tbody></table></section><section><h2>SULTANBEYLİ</h2><table aria-label="SULTANBEYLİ"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Post-Op Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr><tr><th scope="row">Göğüs Cerrahisi Servisi</th><td>—</td></tr></tbody></table></section></div><button hidden disabled>Değişiklikleri kaydet</button></form>
@@ -18,7 +19,8 @@
 </main>
 <script>
 const api = 'https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/admissions';
-const key = new URLSearchParams(location.hash.slice(1)).get('duzenle');
+const viewOnly = new URLSearchParams(location.search).get('gorunum') === 'izle';
+const key = viewOnly ? null : new URLSearchParams(location.hash.slice(1)).get('duzenle');
 const form = document.querySelector('form');
 const groups = document.querySelector('#groups');
 const button = form.querySelector('button');
@@ -34,6 +36,14 @@ function formatTime(value) {
   const parts = Object.fromEntries(clock.formatToParts(new Date(value)).map(({type,value}) => [type,value]));
   return parts.day+'.'+parts.month+'.'+parts.year+' - '+parts.hour+':'+parts.minute;
 }
+const currentTime = document.querySelector('#current-time');
+function updateClock() {
+  const now = new Date();
+  currentTime.dateTime = now.toISOString();
+  currentTime.textContent = formatTime(now);
+}
+updateClock();
+setInterval(updateClock,1000);
 function renderCount(container, row, label) {
   if (!key) {
     container.textContent = row.count ?? '—';
@@ -80,7 +90,7 @@ function render(data) {
     groups.append(section);
   }
   const latest = [data.latestWaiting, ...data.groups.flatMap(group => group.rows.map(row => row.updated_at))].filter(Boolean).sort().pop();
-  document.querySelector('#last').textContent = latest ? 'Son kayıt · '+formatTime(latest) : 'Henüz kayıt yok';
+  document.querySelector('#last').textContent = latest ? 'Son kayıt · '+formatTime(latest) : 'Son kayıt · Henüz kayıt yok';
 }
 async function load(force = false) {
   if (loading || (!force && (changes.size || writing))) return;
