@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Günlük Yatak Tablosu</title><style>
-*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:clamp(14px,3vw,44px)}h1{font-size:clamp(26px,4vw,42px);margin:0}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:0 0 24px}p{margin:8px 0;color:#405b68}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.summary div{flex:1;min-width:135px;padding:16px;background:white;border:1px solid #c9d8df;border-radius:12px}.summary strong{display:block;font-size:26px;color:#075d6c}.wrap{overflow:auto;background:white;border:1px solid #c9d8df;border-radius:12px}table{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}th,td{padding:12px 9px;border-bottom:1px solid #dce7eb;text-align:center;font-variant-numeric:tabular-nums}th{background:#07596a;color:white}td:nth-child(4){text-align:left;min-width:225px;font-weight:600}tr:nth-child(even) td{background:#f4f8fa}tr.group td{border-top:2px solid #a9c1c9}tfoot td{background:#d5eaf0;font-weight:700}input{width:60px;padding:7px 4px;border:1px solid #91adb8;border-radius:5px;font:inherit;text-align:center}button{border:0;background:#07596a;color:white;padding:11px 16px;font:600 15px system-ui;border-radius:7px;cursor:pointer}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}.actions{display:flex;gap:10px}#status{min-height:24px}
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:clamp(14px,3vw,44px)}h1{font-size:clamp(26px,4vw,42px);margin:0}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:0 0 24px}p{margin:8px 0;color:#405b68}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.summary div{flex:1;min-width:135px;padding:16px;background:white;border:1px solid #c9d8df;border-radius:12px}.summary strong{display:block;font-size:26px;color:#075d6c}.wrap{overflow:auto;background:white;border:1px solid #c9d8df;border-radius:12px}table{border-collapse:collapse;width:100%;min-width:1100px;font-size:14px}th,td{padding:12px 9px;border-bottom:1px solid #dce7eb;text-align:center;font-variant-numeric:tabular-nums}th{background:#07596a;color:white}td:nth-child(4){text-align:left;min-width:225px;font-weight:600}tr:nth-child(even) td{background:#f4f8fa}tr.mismatch td,tr.mismatch:nth-child(even) td{background:#ffe7d5;color:#702c16}tr.group td{border-top:2px solid #a9c1c9}tfoot td{background:#d5eaf0;font-weight:700}input{width:60px;padding:7px 4px;border:1px solid #91adb8;border-radius:5px;font:inherit;text-align:center}button{border:0;background:#07596a;color:white;padding:11px 16px;font:600 15px system-ui;border-radius:7px;cursor:pointer}button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}.actions{display:flex;gap:10px}#status{min-height:24px}
 </style></head><body><main>
 <header><div><h1>Günlük Yatak Tablosu</h1><p id="last"></p></div><div class="actions"><button id="refresh">Yenile</button><button id="save" hidden disabled>Değişiklikleri kaydet</button></div></header>
 <p id="help" hidden>Yatan hasta, boş kadın, boş erkek ve izolasyon sayılarını güncelleyin. Toplam boş yatak otomatik hesaplanır.</p>
 <div class="summary" id="summary"></div><p id="status" role="status"></p>
 <div class="wrap" tabindex="0" aria-label="Servislerin yatak tablosu"><table><thead><tr><th>Yerleşke</th><th>Klinik</th><th>Lokasyon</th><th>Servis</th><th>Fiili yatak</th><th>Yatan hasta</th><th>Boş yatak</th><th>Boş kadın</th><th>Boş erkek</th><th>İzolasyon</th><th>Doluluk</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
-<p>Saatler Türkiye saatine göredir. Müşahede yatakları genel toplama dahil değildir.</p>
+<p>Turuncu satırlarda yatan hasta, toplam boş yatak ve izolasyon toplamı fiili kapasiteden farklıdır. Saatler Türkiye saatine göredir. Müşahede yatakları genel toplama dahil değildir.</p>
 </main><script>
 const key = new URLSearchParams(location.hash.slice(1)).get('duzenle');
 const tbody = document.querySelector('tbody');
@@ -52,6 +52,13 @@ function render() {
     campus = row.campus;
     for (const value of [row.campus,row.type,row.floor,row.name,row.capacity]) tr.insertCell().textContent = value;
     let empty;
+    const inputs = {};
+    const markMismatch = () => {
+      const counted = row.patients + row.empty + row.isolated;
+      const mismatch = Number.isFinite(counted) && counted !== row.capacity;
+      tr.classList.toggle('mismatch', mismatch);
+      tr.title = mismatch ? 'Toplam fiili kapasiteden farklı: '+counted+' / '+row.capacity : '';
+    };
     for (const [field,label] of columns) {
       const cell = tr.insertCell();
       if (field === 'empty') empty = cell;
@@ -63,13 +70,23 @@ function render() {
       input.step = 1;
       input.required = true;
       input.value = row[field];
+      inputs[field] = input;
       input.setAttribute('aria-label',row.name+' / '+label);
       input.addEventListener('input', () => {
         changes.set(row.id,row);
         row[field] = input.valueAsNumber;
+        const full = row.patients === row.capacity;
+        for (const category of ['female','male']) {
+          inputs[category].readOnly = full;
+          if (full) {
+            row[category] = 0;
+            inputs[category].value = '0';
+          }
+        }
         row.empty = row.female + row.male;
         empty.textContent = Number.isFinite(row.empty) ? row.empty : '—';
         occupancy.textContent = Number.isFinite(row.patients) ? rate(row.patients,row.capacity) : '—';
+        markMismatch();
         totals();
         save.disabled = writing || !changes.size;
       });
@@ -77,6 +94,10 @@ function render() {
     }
     const occupancy = tr.insertCell();
     occupancy.textContent = rate(row.patients,row.capacity);
+    if (key && row.patients === row.capacity) {
+      inputs.female.readOnly = inputs.male.readOnly = true;
+    }
+    markMismatch();
   });
   const last = rows.map(row => row.updated_at).filter(Boolean).sort().pop();
   document.querySelector('#last').textContent = last ? date(last) : 'Henüz kayıt yok';
