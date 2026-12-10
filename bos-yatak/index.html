@@ -14,10 +14,10 @@
 <p>Türkiye saati · <time id="current-time"></time></p>
 <section id="access" hidden>
 <h2 id="access-title">Günlük giriş kodu</h2>
-<p id="access-help">Yöneticinin paylaştığı bugünkü kodu girin.</p>
+<p id="access-help">Ayın gününü iki rakamla girin. Örneğin ayın 1’i için 01 yazın.</p>
 <form id="access-form">
 <label for="code">Günlük kod</label>
-<input id="code" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required>
+<input id="code" type="password" inputmode="numeric" pattern="[0-9]{2}" minlength="2" maxlength="2" required>
 <button id="access-button">Formu aç</button>
 </form>
 </section>
@@ -31,10 +31,10 @@
 const api = 'https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/admissions';
 const params = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
-const admin = params.get('yonetim') === '1';
-const nurse = !admin && params.get('gorunum') !== 'izle' &&
+const formerAdmin = params.get('yonetim') === '1';
+const nurse = !formerAdmin && params.get('gorunum') !== 'izle' &&
   (params.get('giris') === '1' || fragment.has('duzenle'));
-const adminKey = admin ? fragment.get('yonetim') : null;
+const nurseKey = fragment.get('ekip');
 let key = null;
 const form = document.querySelector('#counts-form');
 const access = document.querySelector('#access');
@@ -52,41 +52,33 @@ const changes = new Map();
 let writing = false;
 let loading = false;
 let displayed;
-refresh.hidden = form.hidden = last.hidden = admin || nurse;
-access.hidden = !admin && !nurse;
-if (admin) {
-  document.querySelector('#access-title').textContent = 'Günlük kodu belirle';
-  document.querySelector('#access-help').textContent = '6–12 rakam girin. Kod Türkiye saatiyle gece yarısına kadar geçerlidir.';
-  accessButton.textContent = 'Kodu kaydet';
+refresh.hidden = form.hidden = last.hidden = formerAdmin || nurse;
+access.hidden = !formerAdmin && !nurse;
+if (formerAdmin || (nurse && !nurseKey)) {
+  accessForm.hidden = true;
+  document.querySelector('#access-help').textContent = formerAdmin
+    ? 'Günlük kod artık Türkiye saatiyle ayın gününe göre otomatik belirleniyor.'
+    : 'Veri girişi için güncel hemşire bağlantısını açın.';
 }
 accessForm.addEventListener('submit', async event => {
   event.preventDefault();
-  if (accessButton.disabled) return;
-  if (admin && !adminKey) {
-    status.textContent = 'Günlük kodu belirlemek için yönetim bağlantısını açın.';
-    return;
-  }
+  if (accessButton.disabled || !nurse || !nurseKey) return;
   const value = code.value;
   accessButton.disabled = code.disabled = true;
   status.textContent = '';
   try {
-    const response = await fetch(api+(admin ? '/code' : '/verify'), {
+    const response = await fetch(api+'/verify', {
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':admin ? 'Bearer '+adminKey : 'Daily '+value},
-      body:JSON.stringify(admin ? {code:value} : {}),
+      headers:{Authorization:'Daily '+value+'.'+nurseKey},
       signal:AbortSignal.timeout(8000)
     });
     const result = await response.json();
     if (!response.ok) throw Error(result.error);
     code.value = '';
-    if (admin) {
-      status.textContent = 'Bugünün kodu kaydedildi.';
-    } else {
-      key = value;
-      access.hidden = true;
-      form.hidden = last.hidden = help.hidden = button.hidden = false;
-      if (!displayed) await load(true);
-    }
+    key = value;
+    access.hidden = true;
+    form.hidden = last.hidden = help.hidden = button.hidden = false;
+    if (!displayed) await load(true);
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -195,7 +187,7 @@ form.addEventListener('submit',async event => {
   for (const input of inputs) input.disabled = true;
   status.textContent = 'Kaydediliyor…';
   try {
-    const res = await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Daily '+key},body:JSON.stringify(payload)});
+    const res = await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Daily '+key+'.'+nurseKey},body:JSON.stringify(payload)});
     const result = await res.json();
     if (res.status === 403) {
       key = null;
@@ -217,7 +209,7 @@ form.addEventListener('submit',async event => {
 });
 refresh.addEventListener('click', () => load());
 retry.addEventListener('click', () => load());
-if (!admin && !nurse) {
+if (!formerAdmin && !nurse) {
   load();
   setInterval(load,10000);
 }
