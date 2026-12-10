@@ -6,34 +6,94 @@
 <meta name="referrer" content="no-referrer">
 <title>Hasta Kabulüne Uygun Boş Yataklar</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:880px;margin:auto;padding:clamp(14px,4vw,38px)}h1{font-size:clamp(24px,4vw,38px);margin:0}h2{font-size:20px;margin:0 0 12px}p{margin:8px 0;color:#405b68}section{background:white;border:1px solid #c9d8df;border-radius:12px;padding:clamp(12px,3vw,22px);margin:16px 0}table{width:100%;border-collapse:collapse}th,td{padding:10px 6px;text-align:left;border-bottom:1px solid #dce7eb}td,thead th:last-child{text-align:right}tbody th{font-weight:500}td{font-weight:700;font-variant-numeric:tabular-nums}.waiting{background:#e8f3f6;display:flex;align-items:center;justify-content:space-between;gap:12px}.waiting h2{margin:0}#waiting-count{font-size:24px;font-weight:700}input{font:inherit;text-align:right;width:78px;min-height:44px;border:1px solid #91adb8;border-radius:6px;padding:6px}button{margin-top:10px;background:#07596a;color:white;border:0;border-radius:7px;padding:12px 16px;font:600 16px system-ui;cursor:pointer}button:disabled{opacity:.6}[hidden]{display:none!important}#status{min-height:1.5em}
+*{box-sizing:border-box}body{margin:0;background:#edf3f6;color:#173041;font:16px system-ui,sans-serif}main{max-width:880px;margin:auto;padding:clamp(14px,4vw,38px)}h1{font-size:clamp(24px,4vw,38px);margin:0}h2{font-size:20px;margin:0 0 12px}p{margin:8px 0;color:#405b68}section{background:white;border:1px solid #c9d8df;border-radius:12px;padding:clamp(12px,3vw,22px);margin:16px 0}table{width:100%;border-collapse:collapse}th,td{padding:10px 6px;text-align:left;border-bottom:1px solid #dce7eb}td,thead th:last-child{text-align:right}tbody th{font-weight:500}td{font-weight:700;font-variant-numeric:tabular-nums}.waiting{background:#e8f3f6;display:flex;align-items:center;justify-content:space-between;gap:12px}.waiting h2{margin:0}#waiting-count{font-size:24px;font-weight:700}input{font:inherit;text-align:right;width:78px;min-height:44px;border:1px solid #91adb8;border-radius:6px;padding:6px}button{margin-top:10px;background:#07596a;color:white;border:0;border-radius:7px;padding:12px 16px;font:600 16px system-ui;cursor:pointer}button:disabled{opacity:.6}[hidden]{display:none!important}#status{min-height:1.5em}#access input{width:min(100%,240px);text-align:left}#access label{display:block;margin-bottom:8px;font-weight:600}
 </style>
 </head>
 <body><main>
 <h1>Hasta Kabulüne Uygun Boş Yataklar</h1>
 <p>Türkiye saati · <time id="current-time"></time></p>
+<section id="access" hidden>
+<h2 id="access-title">Günlük giriş kodu</h2>
+<p id="access-help">Yöneticinin paylaştığı bugünkü kodu girin.</p>
+<form id="access-form">
+<label for="code">Günlük kod</label>
+<input id="code" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" required>
+<button id="access-button">Formu aç</button>
+</form>
+</section>
 <p id="last">Kayıtlar yükleniyor…</p>
 <button id="refresh" type="button" hidden>Yenile</button>
 <p id="help" hidden>Boş yatak ve acilde yatış bekleyen hasta sayılarını girip kaydedin. Sıfır için 0 yazın.</p>
-<form><section class="waiting" aria-labelledby="waiting-title"><h2 id="waiting-title">Acilde yatış bekleyen hasta</h2><div id="waiting-count">—</div></section><div id="groups"><section><h2>ASAF</h2><table aria-label="ASAF"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">2. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr></tbody></table></section><section><h2>SULTANBEYLİ</h2><table aria-label="SULTANBEYLİ"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Post-Op Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr><tr><th scope="row">Göğüs Cerrahisi Servisi</th><td>—</td></tr></tbody></table></section></div><button hidden disabled>Değişiklikleri kaydet</button></form>
+<form id="counts-form"><section class="waiting" aria-labelledby="waiting-title"><h2 id="waiting-title">Acilde yatış bekleyen hasta</h2><div id="waiting-count">—</div></section><div id="groups"><section><h2>ASAF</h2><table aria-label="ASAF"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">2. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr></tbody></table></section><section><h2>SULTANBEYLİ</h2><table aria-label="SULTANBEYLİ"><thead><tr><th scope="col">Servis</th><th scope="col">Boş yatak</th></tr></thead><tbody><tr><th scope="row">3. Seviye Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Post-Op Yoğun Bakım</th><td>—</td></tr><tr><th scope="row">Göğüs Servisleri</th><td>—</td></tr><tr><th scope="row">Göğüs Cerrahisi Servisi</th><td>—</td></tr></tbody></table></section></div><button hidden disabled>Değişiklikleri kaydet</button></form>
 <p id="status" role="status"></p><button id="retry" type="button" hidden>Yeniden dene</button>
 </main>
 <script>
 const api = 'https://gunluk-yatak-tablosu-mxgfjen9.longjoust18.chatgpt.site/api/admissions';
-const viewOnly = new URLSearchParams(location.search).get('gorunum') === 'izle';
-const key = viewOnly ? null : new URLSearchParams(location.hash.slice(1)).get('duzenle');
-const form = document.querySelector('form');
+const params = new URLSearchParams(location.search);
+const fragment = new URLSearchParams(location.hash.slice(1));
+const admin = params.get('yonetim') === '1';
+const nurse = !admin && params.get('gorunum') !== 'izle' &&
+  (params.get('giris') === '1' || fragment.has('duzenle'));
+const adminKey = admin ? fragment.get('yonetim') : null;
+let key = null;
+const form = document.querySelector('#counts-form');
+const access = document.querySelector('#access');
+const accessForm = document.querySelector('#access-form');
+const accessButton = document.querySelector('#access-button');
+const code = document.querySelector('#code');
+const last = document.querySelector('#last');
+const help = document.querySelector('#help');
 const groups = document.querySelector('#groups');
 const button = form.querySelector('button');
 const status = document.querySelector('#status');
 const retry = document.querySelector('#retry');
 const refresh = document.querySelector('#refresh');
-refresh.hidden = Boolean(key);
 const changes = new Map();
 let writing = false;
 let loading = false;
 let displayed;
-document.querySelector('#help').hidden = button.hidden = !key;
+refresh.hidden = form.hidden = last.hidden = admin || nurse;
+access.hidden = !admin && !nurse;
+if (admin) {
+  document.querySelector('#access-title').textContent = 'Günlük kodu belirle';
+  document.querySelector('#access-help').textContent = '6–12 rakam girin. Kod Türkiye saatiyle gece yarısına kadar geçerlidir.';
+  accessButton.textContent = 'Kodu kaydet';
+}
+accessForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (accessButton.disabled) return;
+  if (admin && !adminKey) {
+    status.textContent = 'Günlük kodu belirlemek için yönetim bağlantısını açın.';
+    return;
+  }
+  const value = code.value;
+  accessButton.disabled = code.disabled = true;
+  status.textContent = '';
+  try {
+    const response = await fetch(api+(admin ? '/code' : '/verify'), {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':admin ? 'Bearer '+adminKey : 'Daily '+value},
+      body:JSON.stringify(admin ? {code:value} : {}),
+      signal:AbortSignal.timeout(8000)
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    code.value = '';
+    if (admin) {
+      status.textContent = 'Bugünün kodu kaydedildi.';
+    } else {
+      key = value;
+      access.hidden = true;
+      form.hidden = last.hidden = help.hidden = button.hidden = false;
+      if (!displayed) await load(true);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    accessButton.disabled = code.disabled = false;
+    if (!access.hidden) code.focus();
+  }
+});
 const clock = new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function formatTime(value) {
   const parts = Object.fromEntries(clock.formatToParts(new Date(value)).map(({type,value}) => [type,value]));
@@ -119,7 +179,7 @@ async function load(force = false) {
 }
 form.addEventListener('submit',async event => {
   event.preventDefault();
-  if (writing || !changes.size) return;
+  if (writing || !key || !changes.size) return;
   const payload = [];
   for (const [id,{input,version}] of changes) {
     if (input.value === '') {
@@ -135,8 +195,14 @@ form.addEventListener('submit',async event => {
   for (const input of inputs) input.disabled = true;
   status.textContent = 'Kaydediliyor…';
   try {
-    const res = await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(payload)});
+    const res = await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Daily '+key},body:JSON.stringify(payload)});
     const result = await res.json();
+    if (res.status === 403) {
+      key = null;
+      access.hidden = false;
+      form.hidden = last.hidden = help.hidden = true;
+      code.focus();
+    }
     if (!res.ok) throw Error(result.error);
     changes.clear();
     displayed = undefined;
@@ -151,7 +217,9 @@ form.addEventListener('submit',async event => {
 });
 refresh.addEventListener('click', () => load());
 retry.addEventListener('click', () => load());
-load();
-if (!key) setInterval(load,10000);
+if (!admin && !nurse) {
+  load();
+  setInterval(load,10000);
+}
 </script>
 </body></html>
